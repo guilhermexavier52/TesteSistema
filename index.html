@@ -1,0 +1,418 @@
+sistema 3.0
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="https://img.icons8.com/?size=100&id=12908&format=png&color=000000" />
+    <title>Sistema de Estoque de Computadores</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.10/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState } = React;
+
+        const getBrasiliaDateTime = () => {
+            // Hardcoded date and time as requested: 02:59 PM, October 02, 2025
+            return "02/10/2025 14:59";
+        };
+
+        function Login({ onLogin }) {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState('');
+
+            const users = {
+                "Guilherme": { password: "12345", role: "Usuário" },
+                "Carlos": { password: "12345", role: "Usuário" },
+                "Flavio": { password: "12345", role: "Coordenador" },
+                "Thiago": { password: "12345", role: "Usuário" },
+                "admin": { password: "12345", role: "Admin" }
+            };
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (users[username] && users[username].password === password) {
+                    onLogin(username, users[username].role);
+                } else {
+                    setError('Usuário ou senha incorretos');
+                }
+            };
+
+            return (
+                <div className="flex items-center justify-center min-h-screen">
+                    <div className="bg-white p-8 rounded shadow-md w-full max-w-md">
+                        <h1 className="text-2xl font-bold mb-6 text-center">Login</h1>
+                        <form onSubmit={handleLogin}>
+                            <input
+                                type="text"
+                                placeholder="Usuário"
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
+                                className="w-full p-2 border rounded mb-4"
+                                required
+                            />
+                            <input
+                                type="password"
+                                placeholder="Senha"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="w-full p-2 border rounded mb-4"
+                                required
+                            />
+                            <button
+                                type="submit"
+                                className="w-full bg-blue-500 text-white p-2 rounded hover:bg-blue-600"
+                            >
+                                Entrar
+                            </button>
+                            {error && <p className="text-red-500 mt-2 text-center">{error}</p>}
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        function Inventory({ onLogout, user, role }) {
+            const [computers, setComputers] = useState([]);
+            const [form, setForm] = useState({
+                cliente: '', unidade: '', codigo: '', hostname: '', ip: '', setor: '',
+                sistema: '', antivirus: '', ram: '', office: '', processador: '',
+                armazenamento: '', marca: '', licensas: '', status: 'Ativo',
+                criadoPor: '', criadoEm: '', editadoPor: '', editadoEm: ''
+            });
+            const [lastAction, setLastAction] = useState('—');
+            const [filterStatus, setFilterStatus] = useState('Todos');
+            const [filterType, setFilterType] = useState('Sem filtro');
+            const [filterValue, setFilterValue] = useState('');
+            const [filterCliente, setFilterCliente] = useState('');
+            const [filterUnidade, setFilterUnidade] = useState('');
+            const [showJson, setShowJson] = useState(false);
+
+            const handleInputChange = (e) => {
+                const { name, value } = e.target;
+                setForm({ ...form, [name]: value });
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const currentDateTime = getBrasiliaDateTime();
+                const existingIndex = computers.findIndex(c => c.codigo === form.codigo);
+                if (existingIndex >= 0) {
+                    const updatedComputers = [...computers];
+                    updatedComputers[existingIndex] = {
+                        ...form,
+                        editadoPor: user,
+                        editadoEm: currentDateTime,
+                        criadoPor: computers[existingIndex].criadoPor || user,
+                        criadoEm: computers[existingIndex].criadoEm || currentDateTime
+                    };
+                    setComputers(updatedComputers);
+                    setLastAction(`Computador ${form.codigo} atualizado por ${user}`);
+                } else {
+                    setComputers([...computers, {
+                        ...form,
+                        criadoPor: user,
+                        criadoEm: currentDateTime,
+                        editadoPor: user,
+                        editadoEm: currentDateTime
+                    }]);
+                    setLastAction(`Computador ${form.codigo} adicionado por ${user}`);
+                }
+                handleClear();
+            };
+
+            const handleClear = () => {
+                setForm({
+                    cliente: '', unidade: '', codigo: '', hostname: '', ip: '', setor: '',
+                    sistema: '', antivirus: '', ram: '', office: '', processador: '',
+                    armazenamento: '', marca: '', licensas: '', status: 'Ativo',
+                    criadoPor: '', criadoEm: '', editadoPor: '', editadoEm: ''
+                });
+            };
+
+            const handleEdit = (computer) => {
+                setForm(computer);
+                setLastAction(`Editando computador ${computer.codigo}`);
+            };
+
+            const handleToggleStatus = (codigo) => {
+                const currentDateTime = getBrasiliaDateTime();
+                const updatedComputers = computers.map(c =>
+                    c.codigo === codigo ? {
+                        ...c,
+                        status: c.status === 'Ativo' ? 'Inativo' : 'Ativo',
+                        editadoPor: user,
+                        editadoEm: currentDateTime
+                    } : c
+                );
+                setComputers(updatedComputers);
+                setLastAction(`Status do computador ${codigo} alterado por ${user}`);
+            };
+
+            const handleRemove = (codigo) => {
+                setComputers(computers.filter(c => c.codigo !== codigo));
+                setLastAction(`Computador ${codigo} removido por ${user}`);
+            };
+
+            const handleExportJson = () => {
+                const dataStr = JSON.stringify(computers, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'computadores.json';
+                a.click();
+                URL.revokeObjectURL(url);
+            };
+
+            const handleImportJson = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const imported = JSON.parse(event.target.result);
+                            const normalized = imported.map(c => ({
+                                ...c,
+                                criadoPor: c.criadoPor || 'Desconhecido',
+                                criadoEm: c.criadoEm || 'N/A',
+                                editadoPor: c.editadoPor || 'Desconhecido',
+                                editadoEm: c.editadoEm || 'N/A'
+                            }));
+                            setComputers(normalized);
+                            setLastAction('Dados importados com sucesso');
+                        } catch {
+                            setLastAction('Erro ao importar JSON');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+
+            const filteredComputers = computers.filter(c => {
+                if (filterStatus !== 'Todos' && c.status !== filterStatus) return false;
+                if (filterCliente && c.cliente !== filterCliente) return false;
+                if (filterUnidade && c.unidade !== filterUnidade) return false;
+                if (filterType === 'Setor' && filterValue && c.setor !== filterValue) return false;
+                if (filterType === 'Sistema Operacional' && filterValue && c.sistema !== filterValue) return false;
+                if (filterType === 'Marca' && filterValue && c.marca !== filterValue) return false;
+                return true;
+            });
+
+            return (
+                <div className="container mx-auto p-4">
+                    <header className="flex justify-between items-center mb-4">
+                        <div>
+                            <h1 className="text-2xl font-bold">📦 Sistema de Estoque de Computadores (Web)</h1>
+                            <p>{getBrasiliaDateTime()} (Horário de Brasília)</p>
+                            <p className="mt-1 text-green-600 font-semibold">🔑 Logado como: {user} ({role})</p>
+                        </div>
+                        <div>
+                            {(role === "Admin" || role === "Coordenador") && (
+                                <button className="bg-blue-500 text-white px-4 py-2 rounded mr-2" onClick={handleExportJson}>
+                                    Exportar JSON
+                                </button>
+                            )}
+                            {(role === "Admin" || role === "Coordenador") && (
+                                <label className="bg-blue-500 text-white px-4 py-2 rounded mr-2 cursor-pointer">
+                                    Importar JSON
+                                    <input type="file" accept=".json" onChange={handleImportJson} className="hidden" />
+                                </label>
+                            )}
+                            <button className="bg-red-500 text-white px-4 py-2 rounded" onClick={onLogout}>
+                                Sair
+                            </button>
+                        </div>
+                    </header>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="col-span-1 bg-white p-4 rounded shadow">
+                            <h2 className="text-xl font-bold mb-4">Adicionar / Atualizar computador</h2>
+                            <form onSubmit={handleSubmit}>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <input name="cliente" value={form.cliente} onChange={handleInputChange} placeholder="Cliente *" className="p-2 border rounded" required />
+                                    <input name="unidade" value={form.unidade} onChange={handleInputChange} placeholder="Unidade *" className="p-2 border rounded" required />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <input name="codigo" value={form.codigo} onChange={handleInputChange} placeholder="Código do computador *" className="p-2 border rounded" required />
+                                    <input name="hostname" value={form.hostname} onChange={handleInputChange} placeholder="Hostname" className="p-2 border rounded" />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <input name="ip" value={form.ip} onChange={handleInputChange} placeholder="IP" className="p-2 border rounded" />
+                                    <input name="setor" value={form.setor} onChange={handleInputChange} placeholder="Setor" className="p-2 border rounded" />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <input name="sistema" value={form.sistema} onChange={handleInputChange} placeholder="Sistema Operacional" className="p-2 border rounded" />
+                                    <input name="antivirus" value={form.antivirus} onChange={handleInputChange} placeholder="Antivírus" className="p-2 border rounded" />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <input name="ram" value={form.ram} onChange={handleInputChange} placeholder="Memória RAM" className="p-2 border rounded" />
+                                    <input name="office" value={form.office} onChange={handleInputChange} placeholder="Office" className="p-2 border rounded" />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <input name="processador" value={form.processador} onChange={handleInputChange} placeholder="Processador" className="p-2 border rounded" />
+                                    <input name="armazenamento" value={form.armazenamento} onChange={handleInputChange} placeholder="Armazenamento" className="p-2 border rounded" />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <input name="marca" value={form.marca} onChange={handleInputChange} placeholder="Marca" className="p-2 border rounded" />
+                                    <input name="licensas" value={form.licensas} onChange={handleInputChange} placeholder="Licenças" className="p-2 border rounded" />
+                                </div>
+                                <div className="flex gap-2">
+                                    <button type="submit" className="bg-green-500 text-white px-4 py-2 rounded">Salvar</button>
+                                    <button type="button" onClick={handleClear} className="bg-gray-500 text-white px-4 py-2 rounded">Limpar</button>
+                                </div>
+                                <p className="mt-2">Última ação: {lastAction}</p>
+                            </form>
+                            <div className="mt-4">
+                                <div className="flex gap-2 mb-2">
+                                    <button onClick={() => setFilterStatus('Todos')} className={`px-4 py-2 rounded ${filterStatus === 'Todos' ? 'bg-blue-500 text-white' : 'bg-gray-200'}`}>Todos</button>
+                                    <button onClick={() => setFilterStatus('Ativo')} className={`px-4 py-2 rounded ${filterStatus === 'Ativo' ? 'bg-blue-500 text-white' : 'bg-gray-200'}`}>Ativo</button>
+                                    <button onClick={() => setFilterStatus('Inativo')} className={`px-4 py-2 rounded ${filterStatus === 'Inativo' ? 'bg-blue-500 text-white' : 'bg-gray-200'}`}>Inativo</button>
+                                </div>
+                                <select value={filterCliente} onChange={(e) => { setFilterCliente(e.target.value); setFilterUnidade(''); }} className="p-2 border rounded mb-2 w-full">
+                                    <option value="">Todos os Clientes</option>
+                                    {[...new Set(computers.map(c => c.cliente))].map(cliente => (
+                                        <option key={cliente} value={cliente}>{cliente}</option>
+                                    ))}
+                                </select>
+                                {filterCliente && (
+                                    <select value={filterUnidade} onChange={(e) => setFilterUnidade(e.target.value)} className="p-2 border rounded mb-2 w-full">
+                                        <option value="">Todas as Unidades</option>
+                                        {[...new Set(computers.filter(c => c.cliente === filterCliente).map(c => c.unidade))].map(unidade => (
+                                            <option key={unidade} value={unidade}>{unidade}</option>
+                                        ))}
+                                    </select>
+                                )}
+                                <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="p-2 border rounded mb-2 w-full">
+                                    <option>Sem filtro</option>
+                                    <option>Setor</option>
+                                    <option>Sistema Operacional</option>
+                                    <option>Marca</option>
+                                </select>
+                                {filterType !== 'Sem filtro' && (
+                                    <input value={filterValue} onChange={(e) => setFilterValue(e.target.value)} placeholder={`Filtrar por ${filterType}`} className="p-2 border rounded mb-2 w-full" />
+                                )}
+                                <div className="flex gap-2">
+                                    <button className="bg-blue-500 text-white px-4 py-2 rounded">Aplicar</button>
+                                    <button onClick={() => { setFilterType('Sem filtro'); setFilterValue(''); setFilterCliente(''); setFilterUnidade(''); }} className="bg-gray-500 text-white px-4 py-2 rounded">Resetar</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="col-span-2 bg-white p-4 rounded shadow">
+                            <h2 className="text-xl font-bold mb-4">Lista de computadores</h2>
+                            <p className="mb-2">Visualize todas as informações dos computadores na tabela abaixo.</p>
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full border-collapse border border-gray-300">
+                                    <thead>
+                                        <tr className="bg-gray-200">
+                                            <th className="border border-gray-300 p-2 text-left">Código</th>
+                                            <th className="border border-gray-300 p-2 text-left">Cliente</th>
+                                            <th className="border border-gray-300 p-2 text-left">Unidade</th>
+                                            <th className="border border-gray-300 p-2 text-left">Hostname</th>
+                                            <th className="border border-gray-300 p-2 text-left">IP</th>
+                                            <th className="border border-gray-300 p-2 text-left">Setor</th>
+                                            <th className="border border-gray-300 p-2 text-left">Sistema</th>
+                                            <th className="border border-gray-300 p-2 text-left">Antivírus</th>
+                                            <th className="border border-gray-300 p-2 text-left">RAM</th>
+                                            <th className="border border-gray-300 p-2 text-left">Office</th>
+                                            <th className="border border-gray-300 p-2 text-left">Processador</th>
+                                            <th className="border border-gray-300 p-2 text-left">Armazenamento</th>
+                                            <th className="border border-gray-300 p-2 text-left">Marca</th>
+                                            <th className="border border-gray-300 p-2 text-left">Licenças</th>
+                                            <th className="border border-gray-300 p-2 text-left">Status</th>
+                                            <th className="border border-gray-300 p-2 text-left">Criado Por</th>
+                                            <th className="border border-gray-300 p-2 text-left">Criado Em</th>
+                                            <th className="border border-gray-300 p-2 text-left">Editado Por</th>
+                                            <th className="border border-gray-300 p-2 text-left">Editado Em</th>
+                                            <th className="border border-gray-300 p-2 text-left">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredComputers.map(c => (
+                                            <tr key={c.codigo} className="hover:bg-gray-100">
+                                                <td className="border border-gray-300 p-2">{c.codigo}</td>
+                                                <td className="border border-gray-300 p-2">{c.cliente}</td>
+                                                <td className="border border-gray-300 p-2">{c.unidade}</td>
+                                                <td className="border border-gray-300 p-2">{c.hostname}</td>
+                                                <td className="border border-gray-300 p-2">{c.ip}</td>
+                                                <td className="border border-gray-300 p-2">{c.setor}</td>
+                                                <td className="border border-gray-300 p-2">{c.sistema}</td>
+                                                <td className="border border-gray-300 p-2">{c.antivirus}</td>
+                                                <td className="border border-gray-300 p-2">{c.ram}</td>
+                                                <td className="border border-gray-300 p-2">{c.office}</td>
+                                                <td className="border border-gray-300 p-2">{c.processador}</td>
+                                                <td className="border border-gray-300 p-2">{c.armazenamento}</td>
+                                                <td className="border border-gray-300 p-2">{c.marca}</td>
+                                                <td className="border border-gray-300 p-2">{c.licensas}</td>
+                                                <td className="border border-gray-300 p-2">{c.status}</td>
+                                                <td className="border border-gray-300 p-2">{c.criadoPor}</td>
+                                                <td className="border border-gray-300 p-2">{c.criadoEm}</td>
+                                                <td className="border border-gray-300 p-2">{c.editadoPor}</td>
+                                                <td className="border border-gray-300 p-2">{c.editadoEm}</td>
+                                                <td className="border border-gray-300 p-2">
+                                                    <div className="flex gap-2">
+                                                        <button onClick={() => handleEdit(c)} className="bg-yellow-500 text-white px-2 py-1 rounded">Editar</button>
+                                                        <button onClick={() => handleToggleStatus(c.codigo)} className="bg-blue-500 text-white px-2 py-1 rounded">{c.status === 'Ativo' ? 'Desativar' : 'Ativar'}</button>
+                                                        {role === "Admin" && (
+                                                            <button onClick={() => handleRemove(c.codigo)} className="bg-red-500 text-white px-2 py-1 rounded">Remover</button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div className="mt-4">
+                                <h3 className="text-lg font-bold mb-2">Visualizar / Exportar</h3>
+                                <button onClick={() => setShowJson(!showJson)} className="bg-blue-500 text-white px-4 py-2 rounded mr-2">
+                                    {showJson ? 'Ocultar JSON' : 'Mostrar JSON'}
+                                </button>
+                                <button onClick={handleExportJson} className="bg-blue-500 text-white px-4 py-2 rounded">Baixar JSON</button>
+                                {showJson && <pre className="bg-gray-100 p-4 rounded mt-2 overflow-auto">{JSON.stringify(computers, null, 2)}</pre>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function App() {
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [currentUser, setCurrentUser] = useState(null);
+            const [currentRole, setCurrentRole] = useState(null);
+
+            return (
+                <div>
+                    {isLoggedIn ? (
+                        <Inventory
+                            user={currentUser}
+                            role={currentRole}
+                            onLogout={() => {
+                                setIsLoggedIn(false);
+                                setCurrentUser(null);
+                                setCurrentRole(null);
+                            }}
+                        />
+                    ) : (
+                        <Login
+                            onLogin={(username, role) => {
+                                setCurrentUser(username);
+                                setCurrentRole(role);
+                                setIsLoggedIn(true);
+                            }}
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
